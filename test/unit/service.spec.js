@@ -184,5 +184,59 @@ describe('Service: Facebook', function () {
 
       expect(result).toBe('test1');
     });
+
+    it('should settle the login promise when no callback is given', function() {
+      spyOn($window.FB, 'login').and.callThrough();
+
+      var options = { scope: 'email' };
+      var data = { authResponse: {} };
+      var result;
+
+      facebook.login(options).then(function (response) {
+        result = response;
+      });
+
+      expect($window.FB.login.calls.argsFor(0)[0]).toEqual(jasmine.any(Function));
+      expect($window.FB.login.calls.argsFor(0)[1]).toBe(options);
+
+      loginCallback(data);
+      $timeout.flush();
+
+      expect(result).toBe(data);
+    });
+
+    it('should settle the getLoginStatus/api promises when no callback is given', function() {
+      var apiArgs;
+
+      $window.FB.api = function () {
+        apiArgs = Array.prototype.slice.call(arguments);
+      };
+      spyOn($window.FB, 'getLoginStatus').and.callThrough();
+
+      var status = { status: 'connected' };
+      var me = { id: 1 };
+      var statusResult, apiResult;
+
+      facebook.getLoginStatus(true).then(function (response) {
+        statusResult = response;
+      });
+      facebook.api('/me', { fields: 'id' }).then(function (response) {
+        apiResult = response;
+      });
+
+      $timeout.flush();
+
+      expect($window.FB.getLoginStatus.calls.argsFor(0)[1]).toBe(true);
+      expect(apiArgs[0]).toBe('/me');
+      expect(apiArgs[1]).toEqual({ fields: 'id' });
+
+      getLoginStatusCallback(status);
+      apiArgs[2](me);
+
+      $timeout.flush();
+
+      expect(statusResult).toBe(status);
+      expect(apiResult).toBe(me);
+    });
   });
 });
